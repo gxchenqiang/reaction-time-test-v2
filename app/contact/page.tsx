@@ -4,9 +4,9 @@ import ContactPageContent from "@/components/ContactPageContent";
 import { canonicalUrl, languageAlternates } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Contact – Reaction Time Test Online",
+  title: "Contact Reaction Time Test Online: Feedback & Support",
   description:
-    "Get in touch with the Reaction Time Test Online team. We welcome questions, suggestions, and feedback.",
+    "Contact the Reaction Time Test Online team by email to report a test issue, ask about your results or privacy, or suggest an improvement to the site.",
   alternates: {
     canonical: canonicalUrl("en", "/contact"),
     languages: languageAlternates("/contact"),

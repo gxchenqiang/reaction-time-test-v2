@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getPostBySlug } from "@/lib/blogPosts";
 import { Lang, getLangPath } from "@/lib/i18n";
+import SeoPageLinks from "./SeoPageLinks";
 
 const LABELS: Record<Lang, { title: string; test: string }> = {
   en: { title: "Understand and improve your reaction time", test: "Take the free 5-round reaction time test" },
@@ -27,6 +28,7 @@ export default function GuideLinks({ lang, currentSlug }: { lang: Lang; currentS
     .slice(0, 3);
 
   return (
+    <>
     <section className="bg-white rounded-2xl shadow-sm p-8">
       <h2 className="text-xl font-bold text-gray-900 mb-4">{copy.title}</h2>
       <ul className="space-y-3">
@@ -44,5 +46,7 @@ export default function GuideLinks({ lang, currentSlug }: { lang: Lang; currentS
         </Link>
       )}
     </section>
+    {lang === "en" && <SeoPageLinks />}
+    </>
   );
 }

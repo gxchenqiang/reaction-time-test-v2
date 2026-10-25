@@ -1,3 +1,5 @@
+import { isEnglishOnlyPath } from "./seoPages";
+
 export const SUPPORTED_LANGS = ["en", "zh", "ko", "ja", "de", "fr", "vi"] as const;
 export type Lang = (typeof SUPPORTED_LANGS)[number];
 export const DEFAULT_LANG: Lang = "en";
@@ -27,6 +29,7 @@ export const LANG_HREFLANG: Record<Lang, string> = {
 };
 
 export function getLangPath(lang: Lang, path: string = ""): string {
+  if (lang !== DEFAULT_LANG && isEnglishOnlyPath(path)) return `/${lang}`;
   const base = lang === DEFAULT_LANG ? "" : `/${lang}`;
   if (!path) return base || "/";
   return `${base}${path}`;

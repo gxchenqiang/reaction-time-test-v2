@@ -2,6 +2,7 @@ import LanguageLink from "./challenge/LanguageLink";
 import Link from "next/link";
 import { Lang, SUPPORTED_LANGS, LANG_LABELS, getLangPath } from "@/lib/i18n";
 import { Translations } from "@/lib/translations";
+import { SEO_PAGES } from "@/lib/seoPages";
 
 interface FooterProps {
   t: Translations;
@@ -81,6 +82,7 @@ export default function Footer({ t, lang, challenge = false }: FooterProps) {
                 { href: getLangPath(lang, "/blog"), label: t.navBlog },
                 { href: getLangPath(lang, "/about"), label: t.navAbout },
                 { href: getLangPath(lang, "/contact"), label: t.navContact },
+                ...(lang === "en" ? SEO_PAGES.map((page) => ({ href: page.path, label: page.label })) : []),
               ].map((link) => (
                 <li key={link.href}>
                   <Link

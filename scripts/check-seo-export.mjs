@@ -80,6 +80,14 @@ const origin = new URL(entries[0].loc).origin;
 const sitemapUrls = new Set(entries.map(({ loc }) => normalizedUrl(loc)));
 if (sitemapUrls.size !== entries.length) fail("Sitemap contains duplicate URLs.");
 
+const englishOnlyPaths = ["/average-reaction-time", "/reflex-test", "/reaction-time-game"];
+for (const pathname of englishOnlyPaths) {
+  if (!sitemapUrls.has(new URL(pathname, origin).href)) fail(`Missing English landing page: ${pathname}`);
+  for (const lang of Object.keys(expectedLang)) {
+    if (sitemapUrls.has(new URL(`/${lang}${pathname}`, origin).href)) fail(`Nonexistent translation in sitemap: /${lang}${pathname}`);
+  }
+}
+
 const redirectsPath = path.join(outDir, "_redirects");
 const redirects = fs.existsSync(redirectsPath)
   ? fs.readFileSync(redirectsPath, "utf8").split(/\r?\n/)
@@ -92,6 +100,12 @@ const redirects = fs.existsSync(redirectsPath)
         return { source, destination, status: Number.parseInt(rawStatus, 10), pattern: new RegExp(`^${pattern}$`) };
       })
   : [];
+
+for (const [source, destination] of [["/en", "/"], ["/en/*", "/:splat"]]) {
+  if (!redirects.some((rule) => rule.source === source && rule.destination === destination && rule.status === 301)) {
+    fail(`Missing permanent English alias: ${source} -> ${destination}`);
+  }
+}
 
 function checkTarget(value, from, label) {
   let url;
@@ -150,6 +164,7 @@ for (const entry of entries) {
   if (tags(page.withoutScripts, "h1").length !== 1) fail(`${entry.loc}: expected exactly one h1`);
 
   const alternates = new Map(page.alternates.map((link) => [link.hreflang, normalizedUrl(link.href)]));
+  if (englishOnlyPaths.includes(url.pathname) && alternates.size) fail(`${entry.loc}: English-only page advertises translated alternates`);
   if (alternates.size !== page.alternates.length) fail(`${entry.loc}: duplicate hreflang entries`);
   if (alternates.size && !sameUrl(alternates.get(lang), entry.loc)) fail(`${entry.loc}: hreflang is missing its own language URL`);
   for (const alternate of page.alternates) {
@@ -182,6 +197,15 @@ for (const entry of entries) {
   }
 
   const text = visibleText(page.html);
+  if (url.pathname === "/average-reaction-time") {
+    for (const required of ["1,469", "231 ms", "213 ms", "238 ms", "Typical, average, and normal reaction time"]) {
+      if (!text.includes(required)) fail(`${entry.loc}: missing research context: ${required}`);
+    }
+    if (!page.anchors.some((anchor) => anchor.href?.includes("10.3389/fnhum.2015.00131"))) fail(`${entry.loc}: missing primary research citation`);
+  }
+  if (["/reflex-test", "/reaction-time-game"].includes(url.pathname) && !page.html.includes('data-testid="practice-surface"')) {
+    fail(`${entry.loc}: interactive tool is missing from initial HTML`);
+  }
   for (const [, rawAttrs, rawJson] of page.html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (attributes(rawAttrs).type !== "application/ld+json") continue;
     let json;

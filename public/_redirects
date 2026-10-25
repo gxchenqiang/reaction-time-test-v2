@@ -1,2 +1,6 @@
 # Localized blog pages are exported at their own canonical URLs.
 # Do not redirect them to English: sitemap and hreflang reference these pages.
+
+# English lives at the root. Preserve legacy language-prefixed bookmarks.
+/en / 301
+/en/* /:splat 301

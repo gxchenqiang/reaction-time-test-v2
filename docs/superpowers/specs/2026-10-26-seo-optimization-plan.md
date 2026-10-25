@@ -12,4 +12,13 @@ The design was reviewed and approved by the spec reviewer. The user has authoriz
 
 ## Validation results
 
-Results are recorded below when checks complete.
+- `npm run build`: production compilation, lint, TypeScript and static export passed (93 generated routes including framework/metadata routes).
+- `npm run check:seo:export`: all 87 canonical sitemap URLs passed canonical, hreflang reciprocity, language, metadata, initial HTML, JSON-LD FAQ and internal-link checks. New pages are English-only and do not advertise missing translations.
+- `npm run check:seo`, `npm run check:blog-i18n`: passed for all seven existing languages.
+- `npm run test:challenge`: all 25 existing engine, scoring, storage, sharing and localization tests passed.
+- Wrangler Pages preview: `/en` and nested `/en/blog/...` return 301 to their root English equivalents and preserve query strings. All three new pages and `/zh/blog` return 200. Unknown destinations return 404.
+- `tests/browser/seo-tools-smoke.mjs` passed in Ego against the production static preview: five-round completion and session best, false-start invalidation, held Space release guard, ignored key-repeat, early Enter, focus-loss abort, 20-round reflex completion with 12 hits and 8 correct waits, focus restoration and no captured game/reflex runtime errors. Auto-play timings are test inputs, not user performance data.
+- Mobile at 390 × 844: homepage and three new pages have no horizontal document overflow; English-only page language switch lands at `/zh` and sets `html lang="zh-CN"`. Desktop and mobile screenshots were inspected locally under `/tmp/seo-*.png`.
+- `git diff --check` and JavaScript syntax checks passed. Build reports the existing old Browserslist data notice; no dependency upgrades were needed.
+
+Search Console required login in the current browser. The report's 38 individual unindexed URLs have not been exported or modified blindly. Existing translations remain indexable. IndexNow or Search Console submission requires a separate authenticated publishing step after deployment; no submission is claimed here.

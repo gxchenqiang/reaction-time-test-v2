@@ -4,9 +4,9 @@ import AboutPageContent from "@/components/AboutPageContent";
 import { canonicalUrl, languageAlternates } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "About – Reaction Time Test Online",
+  title: "About Our Reaction Time Test: Timing, Data & Privacy",
   description:
-    "Learn about ReactionTimeTestOnline.com — a free, privacy-first tool to measure and improve your reaction time. Built for everyone.",
+    "Learn how our reaction time test measures responses, how device latency affects scores, and how local history, friend challenges, and privacy work.",
   alternates: {
     canonical: canonicalUrl("en", "/about"),
     languages: languageAlternates("/about"),

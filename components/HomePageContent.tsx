@@ -16,6 +16,7 @@ import FunFacts from "./FunFacts";
 import AdBanner from "./AdBanner";
 import HomeSeoContent from "./HomeSeoContent";
 import JsonLd from "./JsonLd";
+import SeoPageLinks from "./SeoPageLinks";
 
 interface HomePageContentProps {
   lang: Lang;
@@ -101,6 +102,8 @@ export default function HomePageContent({ lang }: HomePageContentProps) {
             </div>
 
             {/* Fun facts */}
+            {lang === "en" && <SeoPageLinks />}
+
             <div className="mt-8">
               <FunFacts t={tr} />
             </div>

@@ -119,9 +119,9 @@ const en: Translations = {
   resultNote: "Compare sessions on the same device. These score bands are for this test; they are not population percentiles or a medical assessment.",
   resultCardNote: "Browser result · Device and input latency affect scores",
   roundBreakdown: "Round breakdown",
-  siteTitle: "Reaction Time Test – Free Online Reflex Test",
+  siteTitle: "Reaction Speed Test – Measure Your Reaction Time in ms",
   siteDescription:
-    "Test your reaction time in milliseconds. Click, tap, or press Space when green. Get your 5-round average and best time. Free, with no sign-up.",
+    "Measure your reaction speed in milliseconds. Click, tap, or press Space when green. See your five-round average and best reaction time. Free, no sign-up.",
 
   navHome: "Home",
   navBlog: "Blog",
