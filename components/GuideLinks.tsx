@@ -29,19 +29,19 @@ export default function GuideLinks({ lang, currentSlug }: { lang: Lang; currentS
 
   return (
     <>
-    <section className="bg-white rounded-2xl shadow-sm p-8">
-      <h2 className="text-xl font-bold text-gray-900 mb-4">{copy.title}</h2>
+    <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-6 sm:p-8">
+      <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">{copy.title}</h2>
       <ul className="space-y-3">
         {posts.map((post) => (
           <li key={post.slug}>
-            <Link href={getLangPath(lang, `/blog/${post.slug}`)} className="font-medium text-blue-700 underline underline-offset-4 hover:text-blue-900">
+            <Link href={getLangPath(lang, `/blog/${post.slug}`)} className="font-medium text-blue-700 dark:text-amber-400 underline underline-offset-4 hover:text-blue-900 dark:hover:text-amber-300">
               {post.title}
             </Link>
           </li>
         ))}
       </ul>
       {currentSlug && (
-        <Link href={getLangPath(lang)} className="mt-6 inline-flex rounded-xl bg-gray-900 px-5 py-3 font-semibold text-white hover:bg-gray-700">
+        <Link href={getLangPath(lang)} className="mt-6 inline-flex rounded-xl bg-amber-400 px-5 py-3 font-bold text-slate-950 hover:bg-amber-300 transition-colors">
           {copy.test}
         </Link>
       )}

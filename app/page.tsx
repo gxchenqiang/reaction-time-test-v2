@@ -1,7 +1,11 @@
-
 import type { Metadata } from "next";
 import { t as getT } from "@/lib/translations";
-import { canonicalUrl, languageAlternates } from "@/lib/seo";
+import {
+  canonicalUrl,
+  defaultOgImages,
+  defaultTwitterMetadata,
+  languageAlternates,
+} from "@/lib/seo";
 import HomePageContent from "@/components/HomePageContent";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,7 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
       description: tr.siteDescription,
       url: canonicalUrl("en"),
       locale: "en_US",
+      images: defaultOgImages(tr.siteTitle),
     },
+    twitter: defaultTwitterMetadata(tr.siteTitle, tr.siteDescription),
   };
 }
 

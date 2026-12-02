@@ -409,24 +409,26 @@ export default function ChallengeApp({ lang }: { lang: Lang }) {
                   : c.idle;
   const color =
     state.phase === "waiting"
-      ? "bg-red-600 text-white"
+      ? "bg-rose-600 text-white border border-rose-500"
       : state.phase === "signal"
         ? state.signal === "g"
-          ? "bg-green-600 text-white"
-          : "bg-orange-400 text-gray-950"
-        : "bg-gray-100 text-gray-900";
+          ? "bg-emerald-500 text-slate-950 border border-emerald-400"
+          : "bg-blue-600 text-white border border-blue-500"
+        : state.phase === "invalid"
+          ? "bg-orange-500 text-white border border-orange-400"
+          : "bg-slate-900 text-white border border-slate-800";
   return (
     <div className="space-y-4">
       <div>
         {target ? (
           <>
             <h2
-              className="text-xl font-bold truncate"
+              className="text-xl font-bold truncate text-slate-900 dark:text-white"
               title={c.invited(target.n)}
             >
               {c.invited(target.n)}
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {c[mode]} · {c.rounds(RULES_V1[mode].rounds)}
             </p>
           </>
@@ -446,7 +448,7 @@ export default function ChallengeApp({ lang }: { lang: Lang }) {
             ))}
           </div>
         )}
-        <p className="text-sm text-gray-600 mt-2">
+        <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
           {mode === "classic" ? c.classicRules : c.advancedRules}
         </p>
       </div>
@@ -460,7 +462,7 @@ export default function ChallengeApp({ lang }: { lang: Lang }) {
         data-testid="test-surface"
         data-phase={state.phase}
         data-signal={state.signal ?? ""}
-        className={`min-h-[220px] sm:min-h-[280px] rounded-2xl flex flex-col items-center justify-center text-center p-6 select-none touch-manipulation ${color}`}
+        className={`min-h-[220px] sm:min-h-[280px] rounded-2xl flex flex-col items-center justify-center text-center p-6 select-none touch-manipulation shadow-lg ${color}`}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return;
           e.currentTarget.focus({ preventScroll: true });
@@ -507,7 +509,7 @@ export default function ChallengeApp({ lang }: { lang: Lang }) {
           <p className="text-sm mt-3">{c.earlyRound(stats.completed + 1)}</p>
         )}
       </div>
-      <div className="flex justify-between gap-3 text-xs sm:text-sm text-gray-500">
+      <div className="flex justify-between gap-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
         <span>
           {c.round(
             Math.min(
@@ -521,7 +523,7 @@ export default function ChallengeApp({ lang }: { lang: Lang }) {
         </span>
         <span>{c.controls}</span>
       </div>
-      <p className="text-sm text-gray-600">{c.autoRounds}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{c.autoRounds}</p>
       {!playing && (
         <button ref={retryButton} className="challenge-primary w-full" onClick={start}>
           {state.phase === "idle" ? (target ? c.start : c.startTest) : c.retry}
@@ -538,23 +540,23 @@ export default function ChallengeApp({ lang }: { lang: Lang }) {
             />
           )}
           <section
-            className="rounded-xl bg-white border border-gray-200 p-4 space-y-2"
+            className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2"
             aria-live="polite"
           >
-            <h2 className="font-bold">{c.result}</h2>
-            <p className="text-xl font-black">{c.ms(stats.score10)}</p>
+            <h2 className="font-bold text-slate-900 dark:text-white">{c.result}</h2>
+            <p className="text-xl font-black text-slate-900 dark:text-white tabular-nums">{c.ms(stats.score10)}</p>
             {mode === "advanced" && (
               <>
-                <p>
+                <p className="text-slate-700 dark:text-slate-300">
                   {c.correct(stats.correct, 20)} ·{" "}
                   {c.accuracy(stats.correct * 5)}
                 </p>
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   {c.errors(stats.early, stats.falseAlarm, stats.miss)}
                 </p>
               </>
             )}
-            <p className="text-xs text-gray-500">{c.input(current.i)}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{c.input(current.i)}</p>
           </section>
           {canShare ? (
             <ChallengeShareControls
@@ -563,7 +565,7 @@ export default function ChallengeApp({ lang }: { lang: Lang }) {
               onNameChange={changeName} onGenerate={generate}
             />
           ) : (
-            <p>{c.noHits}</p>
+            <p className="text-slate-700 dark:text-slate-300">{c.noHits}</p>
           )}
         </div>
       )}
@@ -580,27 +582,30 @@ export default function ChallengeApp({ lang }: { lang: Lang }) {
         </ChallengeResultDialog>
       )}
       {storageError && (
-        <p role="status" className="text-xs text-gray-500">
+        <p role="status" className="text-xs text-slate-500 dark:text-slate-400">
           {c.storageError}
         </p>
       )}
       {!playing && history.length > 0 && (
-        <details className="text-sm text-gray-600">
-          <summary className="cursor-pointer py-2">{c.history}</summary>
+        <details className="text-sm text-slate-600 dark:text-slate-400">
+          <summary className="cursor-pointer py-2 font-medium hover:text-slate-900 dark:hover:text-white">{c.history}</summary>
           <ul className="space-y-2 mt-2">
             {history.slice(0, 5).map((h) => (
               <li
                 key={h.runId}
-                className="border rounded-lg p-3 flex flex-wrap items-center justify-between gap-2"
+                className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2"
               >
-                <span>
+                <span className="tabular-nums">
                   {c[h.mode]} · {c.ms(computeStats(h.mode, h.score.r).score10)}{" "}
                   ·{" "}
                   {new Date(h.completedAt).toLocaleDateString(
                     LANG_HREFLANG[lang],
                   )}
                 </span>
-                <button className="underline" onClick={() => restore(h)}>
+                <button
+                  className="underline text-blue-700 dark:text-amber-400 hover:text-blue-900 dark:hover:text-amber-300"
+                  onClick={() => restore(h)}
+                >
                   {c.restore}
                 </button>
               </li>

@@ -52,7 +52,7 @@ export default function ChallengeResultDialog({
   return (
     <dialog
       ref={dialog}
-      className="challenge-result-dialog w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border-0 bg-white p-5 sm:p-6 shadow-2xl"
+      className="challenge-result-dialog w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-5 sm:p-6 shadow-2xl"
       aria-labelledby="challenge-result-title"
       aria-describedby="challenge-result-summary"
       data-testid="challenge-result-dialog"
@@ -75,13 +75,13 @@ export default function ChallengeResultDialog({
     >
       <div className="space-y-4">
         <div className="flex items-start gap-3">
-          <h2 ref={heading} tabIndex={-1} id="challenge-result-title" className={`flex-1 text-2xl font-black focus:outline-none ${outcome === "won" ? "text-green-700" : "text-gray-900"}`}>{title}</h2>
+          <h2 ref={heading} tabIndex={-1} id="challenge-result-title" className={`flex-1 text-2xl font-black focus:outline-none ${outcome === "won" ? "text-emerald-600 dark:text-amber-400" : "text-slate-900 dark:text-white"}`}>{title}</h2>
           <button className="challenge-secondary shrink-0 !px-3 !py-2" aria-label={c.dismissResult} onClick={onDismiss}>×</button>
         </div>
-        <p id="challenge-result-summary" className="text-gray-600 break-words">{summary}</p>
+        <p id="challenge-result-summary" className="text-slate-600 dark:text-slate-300 break-words">{summary}</p>
         {canShare && <ResultComparison lang={lang} mode={mode} target={target} challenger={current} />}
         {canShare && children}
-        <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-slate-200 dark:border-slate-800 pt-4">
           <button className={outcome === "lost" || !canShare ? "challenge-primary" : "challenge-secondary"} onClick={onRetry}>{c.retry}</button>
           {canShare && <button className="challenge-secondary" onClick={onDismiss}>{c.closeResult}</button>}
         </div>

@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { isValidLang, SUPPORTED_LANGS, Lang } from "@/lib/i18n";
-import { canonicalUrl, languageAlternates } from "@/lib/seo";
+import { isValidLang, LANG_HREFLANG, SUPPORTED_LANGS, Lang } from "@/lib/i18n";
+import {
+  canonicalUrl,
+  defaultOgImages,
+  defaultTwitterMetadata,
+  languageAlternates,
+} from "@/lib/seo";
 import { t as getT } from "@/lib/translations";
 import ContactPageContent from "@/components/ContactPageContent";
 
@@ -25,6 +30,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       canonical: canonicalUrl(lang, "/contact"),
       languages: languageAlternates("/contact"),
     },
+    openGraph: {
+      type: "website",
+      title: tr.contactTitle,
+      description: tr.contactDescription,
+      url: canonicalUrl(lang, "/contact"),
+      locale: LANG_HREFLANG[lang].replace("-", "_"),
+      images: defaultOgImages(tr.contactTitle),
+    },
+    twitter: defaultTwitterMetadata(tr.contactTitle, tr.contactDescription),
   };
 }
 

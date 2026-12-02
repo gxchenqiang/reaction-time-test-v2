@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { isValidLang, LANG_HREFLANG, Lang, SUPPORTED_LANGS } from "@/lib/i18n";
-import { canonicalUrl, languageAlternates } from "@/lib/seo";
+import {
+  canonicalUrl,
+  defaultOgImages,
+  defaultTwitterMetadata,
+  languageAlternates,
+} from "@/lib/seo";
 import { t as getT } from "@/lib/translations";
 import BlogPageContent from "@/components/BlogPageContent";
 
@@ -34,7 +39,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: tr.blogDescription,
       url: canonicalUrl(lang, "/blog"),
       locale: LANG_HREFLANG[lang].replace("-", "_"),
+      images: defaultOgImages(tr.blogTitle),
     },
+    twitter: defaultTwitterMetadata(tr.blogTitle, tr.blogDescription),
   };
 }
 

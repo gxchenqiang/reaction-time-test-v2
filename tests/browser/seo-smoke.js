@@ -61,7 +61,7 @@ for (let round = 0; round < 5; round++) {
   }
 }
 await page.waitForSelector('text="Play Again"');
-await page.waitForSelector(".recharts-wrapper", { timeout: 15000 });
+await page.waitForSelector('[data-testid="history-chart"]', { timeout: 15000 });
 assert(await page.evaluate(() => document.activeElement?.getAttribute("role") === "region"), "Final score did not receive focus");
 const result = await page.evaluate(() => ({
   text: document.querySelector("main").innerText,

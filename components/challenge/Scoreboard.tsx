@@ -20,19 +20,19 @@ export function Score({
   return (
     <div className="min-w-0 p-3 sm:p-4">
       <p
-        className="truncate text-xs font-semibold uppercase tracking-wide text-gray-500"
+        className="truncate text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
         title={label}
       >
         {label}
       </p>
-      <p className="mt-1 text-xl sm:text-2xl font-black tabular-nums text-gray-900">
+      <p className="mt-1 text-xl sm:text-2xl font-black tabular-nums text-slate-900 dark:text-white">
         {mode === "classic"
           ? c.ms(s.score10)
           : current
             ? c.currentCorrect(s.correct, s.completed)
             : c.correct(s.correct, 20)}
       </p>
-      <p className="text-xs sm:text-sm text-gray-500 mt-1">
+      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
         {mode === "advanced"
           ? `${c.ms(s.score10)} · ${c.greenAverage}`
           : current
@@ -56,7 +56,7 @@ export default function Scoreboard({
   const c = challengeStrings(lang);
   return (
     <div
-      className={`rounded-xl border border-gray-200 bg-white grid ${target ? "grid-cols-2 divide-x divide-gray-200" : "grid-cols-1"}`}
+      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid ${target ? "grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800" : "grid-cols-1"}`}
       data-testid="scoreboard"
     >
       {target && (

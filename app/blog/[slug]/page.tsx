@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getBlogSlugs, getPostBySlug } from "@/lib/blogPosts";
-import { canonicalUrl, languageAlternates } from "@/lib/seo";
+import {
+  canonicalUrl,
+  defaultOgImages,
+  defaultTwitterMetadata,
+  languageAlternates,
+} from "@/lib/seo";
 import BlogPostContent from "@/components/BlogPostContent";
 
 interface Props {
@@ -28,9 +33,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: post.title,
       description: post.excerpt,
       url: canonicalUrl("en", `/blog/${slug}`),
+      locale: "en_US",
       publishedTime: post.date,
       modifiedTime: post.updatedDate ?? post.date,
+      images: defaultOgImages(post.title),
     },
+    twitter: defaultTwitterMetadata(post.title, post.excerpt),
   };
 }
 

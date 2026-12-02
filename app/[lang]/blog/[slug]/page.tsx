@@ -2,7 +2,12 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getBlogSlugs, getPostBySlug } from "@/lib/blogPosts";
 import { isValidLang, LANG_HREFLANG, Lang, SUPPORTED_LANGS } from "@/lib/i18n";
-import { canonicalUrl, languageAlternates } from "@/lib/seo";
+import {
+  canonicalUrl,
+  defaultOgImages,
+  defaultTwitterMetadata,
+  languageAlternates,
+} from "@/lib/seo";
 import BlogPostContent from "@/components/BlogPostContent";
 
 interface Props {
@@ -41,7 +46,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       locale: LANG_HREFLANG[lang].replace("-", "_"),
       publishedTime: post.date,
       modifiedTime: post.updatedDate ?? post.date,
+      images: defaultOgImages(post.title),
     },
+    twitter: defaultTwitterMetadata(post.title, post.excerpt),
   };
 }
 

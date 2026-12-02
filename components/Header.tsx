@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Lang, SUPPORTED_LANGS, LANG_LABELS, getLangPath } from "@/lib/i18n";
 import { Translations } from "@/lib/translations";
+import BrandLogo from "./BrandLogo";
+import ThemeToggle from "./ThemeToggle";
 
 interface HeaderProps {
   t: Translations;
@@ -25,7 +27,6 @@ interface HeaderProps {
  */
 function stripLangPrefix(pathname: string): string {
   if (!pathname || pathname === "/") return "";
-  // Remove .html suffix if present (common in static hosting)
   let clean = pathname.replace(/\.html$/, "");
   const segments = clean.split("/").filter(Boolean);
   if (segments.length > 0 && SUPPORTED_LANGS.includes(segments[0] as Lang)) {
@@ -46,15 +47,28 @@ export default function Header({ t, lang, currentPath }: HeaderProps) {
     setMounted(true);
   }, []);
 
-  // Prefer the actual browser pathname (with lang prefix stripped) when the
-  // component is mounted in the browser, because it always reflects the real
-  // URL.  Fall back to the `currentPath` prop for SSR / static pre-render.
+  useEffect(() => {
+    if (!langOpen && !menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setLangOpen(false);
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [langOpen, menuOpen]);
+
   const languageSwitchPath = mounted
     ? stripLangPrefix(pathname)
     : (currentPath ?? "");
 
   const navLinks = [
     { path: "", href: getLangPath(lang, ""), label: t.navHome },
+    { path: "/challenge", href: getLangPath(lang, "/challenge"), label: c.title },
+    ...(lang === "en"
+      ? [{ path: "/reflex-test", href: "/reflex-test", label: "Reflex Test" }]
+      : []),
     { path: "/blog", href: getLangPath(lang, "/blog"), label: t.navBlog },
     { path: "/about", href: getLangPath(lang, "/about"), label: t.navAbout },
     {
@@ -72,27 +86,28 @@ export default function Header({ t, lang, currentPath }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
-      <nav className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+    <header className="sticky top-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+      <nav className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Logo */}
         <Link
           href={getLangPath(lang, "")}
-          className="font-black text-xl text-gray-900 tracking-tight hover:text-gray-600 transition-colors"
+          className="inline-flex items-center gap-2.5 font-black text-lg sm:text-xl text-slate-900 dark:text-white tracking-tight hover:opacity-85 transition-opacity shrink-0"
         >
+          <BrandLogo className="w-8 h-8" />
           <span className="hidden sm:inline">Reaction Time Test</span>
           <span className="sm:hidden">RTT</span>
         </Link>
 
         {/* Desktop nav */}
-        <div className="hidden md:flex items-center gap-1">
+        <div className="hidden md:flex items-center gap-1 whitespace-nowrap">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 isActive(link.path)
-                  ? "bg-gray-100 text-gray-900"
-                  : "text-gray-500 hover:text-gray-900 hover:bg-gray-50"
+                  ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
               }`}
             >
               {link.label}
@@ -100,18 +115,46 @@ export default function Header({ t, lang, currentPath }: HeaderProps) {
           ))}
         </div>
 
-        {/* Right side: Language switcher + mobile menu toggle */}
-        <div className="flex items-center gap-2">
+        {/* Right side: Theme toggle + Language switcher + mobile menu toggle */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <ThemeToggle />
+
           {/* Language dropdown */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setLangOpen((o) => !o)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/80 transition-colors"
               aria-label={c.selectLanguage}
+              aria-expanded={langOpen}
+              aria-haspopup="menu"
             >
-              <span>🌐</span>
+              <svg
+                aria-hidden="true"
+                className="w-4 h-4 text-slate-500 dark:text-slate-400"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
               <span className="hidden sm:inline">{LANG_LABELS[lang]}</span>
-              <span className="text-xs">▾</span>
+              <svg
+                aria-hidden="true"
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${langOpen ? "rotate-180" : ""}`}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </button>
 
             {langOpen && (
@@ -120,21 +163,37 @@ export default function Header({ t, lang, currentPath }: HeaderProps) {
                   className="fixed inset-0 z-10"
                   onClick={() => setLangOpen(false)}
                 />
-                <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-20">
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-1.5 w-44 bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-200 dark:border-slate-800 py-1 z-20"
+                >
                   {SUPPORTED_LANGS.map((l) => (
                     <LanguageLink
                       key={l}
                       lang={l}
                       path={languageSwitchPath}
                       onNavigate={() => setLangOpen(false)}
-                      className={`flex items-center justify-between px-4 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
+                      className={`flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors ${
                         l === lang
-                          ? "text-gray-900 font-semibold"
-                          : "text-gray-500"
+                          ? "text-slate-900 dark:text-white font-semibold"
+                          : "text-slate-600 dark:text-slate-300"
                       }`}
                     >
                       <span>{LANG_LABELS[l]}</span>
-                      {l === lang && <span className="text-green-500">✓</span>}
+                      {l === lang && (
+                        <svg
+                          aria-hidden="true"
+                          className="w-4 h-4 text-amber-500 dark:text-amber-400"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2.5}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                      )}
                     </LanguageLink>
                   ))}
                 </div>
@@ -144,11 +203,14 @@ export default function Header({ t, lang, currentPath }: HeaderProps) {
 
           {/* Mobile hamburger */}
           <button
-            className="md:hidden p-2 rounded-lg text-gray-500 hover:bg-gray-50 transition-colors"
+            type="button"
+            className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
             onClick={() => setMenuOpen((o) => !o)}
             aria-label={c.toggleMenu}
+            aria-expanded={menuOpen}
           >
             <svg
+              aria-hidden="true"
               className="w-5 h-5"
               fill="none"
               stroke="currentColor"
@@ -176,7 +238,7 @@ export default function Header({ t, lang, currentPath }: HeaderProps) {
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="md:hidden border-t border-gray-100 bg-white px-4 pb-4">
+        <div className="md:hidden border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 pb-4">
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -184,8 +246,8 @@ export default function Header({ t, lang, currentPath }: HeaderProps) {
               onClick={() => setMenuOpen(false)}
               className={`block px-4 py-3 rounded-lg text-sm font-medium transition-colors mt-1 ${
                 isActive(link.path)
-                  ? "bg-gray-100 text-gray-900"
-                  : "text-gray-500 hover:text-gray-900 hover:bg-gray-50"
+                  ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/60"
               }`}
             >
               {link.label}

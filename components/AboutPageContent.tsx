@@ -236,25 +236,25 @@ export default function AboutPageContent({ lang }: AboutPageContentProps) {
       <Header t={tr} lang={lang} currentPath="/about" />
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
-        <h1 className="text-3xl font-black text-gray-900 mb-6">{tr.aboutTitle}</h1>
+        <h1 className="text-3xl font-black text-slate-900 dark:text-white mb-6">{tr.aboutTitle}</h1>
 
-        <div className="bg-white rounded-2xl shadow-sm p-8 space-y-6 text-gray-600 leading-relaxed">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-6 sm:p-8 space-y-6 text-slate-600 dark:text-slate-300 leading-relaxed">
           <p>{tr.aboutDescription}</p>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-900 mb-3">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-3">
               {copy.missionTitle}
             </h2>
             <p>{copy.missionText}</p>
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-900 mb-3">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-3">
               {copy.measureTitle}
             </h2>
             <p>
               {copy.measurePrefix}{" "}
-              <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm font-mono">
+              <code className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-amber-300 px-1.5 py-0.5 rounded text-sm font-mono">
                 performance.now()
               </code>{" "}
               {copy.measureSuffix}
@@ -263,14 +263,14 @@ export default function AboutPageContent({ lang }: AboutPageContentProps) {
             <p className="mt-3 text-sm">
               {copy.sourcesTitle}:{" "}
               <a
-                className="underline underline-offset-2 hover:text-gray-900"
+                className="text-blue-700 dark:text-amber-400 underline underline-offset-2 hover:text-blue-900 dark:hover:text-amber-300"
                 href="https://developer.mozilla.org/en-US/docs/Web/API/Performance/now"
               >
                 MDN — performance.now()
               </a>
               {" · "}
               <a
-                className="underline underline-offset-2 hover:text-gray-900"
+                className="text-blue-700 dark:text-amber-400 underline underline-offset-2 hover:text-blue-900 dark:hover:text-amber-300"
                 href="https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame"
               >
                 MDN — requestAnimationFrame()
@@ -279,7 +279,7 @@ export default function AboutPageContent({ lang }: AboutPageContentProps) {
           </section>
 
           <section id="privacy" className="scroll-mt-24">
-            <h2 className="text-xl font-bold text-gray-900 mb-3">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-3">
               {copy.privacyTitle}
             </h2>
             <p>{copy.privacyText}</p>
@@ -287,7 +287,7 @@ export default function AboutPageContent({ lang }: AboutPageContentProps) {
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-900 mb-3">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-3">
               {copy.whoTitle}
             </h2>
             <ul className="list-disc pl-5 space-y-1">

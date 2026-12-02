@@ -1,35 +1,63 @@
 import Link from "next/link";
 import SeoPageShell from "@/components/SeoPageShell";
-import { englishPageMetadata } from "@/lib/seo";
+import {
+  BASE_URL,
+  canonicalUrl,
+  englishPageMetadata,
+  SITE_OG_IMAGE_URL,
+} from "@/lib/seo";
+import { SEO_PAGES } from "@/lib/seoPages";
 
 export const metadata = englishPageMetadata("/average-reaction-time");
-const link = "text-blue-700 underline underline-offset-4 hover:text-blue-900";
-const section = "mt-8 rounded-2xl bg-white p-6 shadow-sm sm:p-8";
-const heading = "mb-4 text-xl font-bold text-gray-900";
+const link = "text-blue-700 underline underline-offset-4 hover:text-blue-900 dark:text-amber-400 dark:hover:text-amber-300";
+const section = "mt-8 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm sm:p-8";
+const heading = "mb-4 text-xl font-bold text-slate-900 dark:text-white";
 const study = "https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2015.00131/full";
+const pageMeta = SEO_PAGES.find((entry) => entry.path === "/average-reaction-time")!;
+const pageUrl = canonicalUrl("en", "/average-reaction-time");
 
 export default function AverageReactionTimePage() {
   return (
-    <SeoPageShell path="/average-reaction-time" heading="Average Reaction Time: What Is Typical?">
-      <article className="leading-relaxed text-gray-700">
-        <p className="mb-4 text-sm text-gray-600">By Reaction Time Test Online · Updated <time dateTime="2026-10-26">October 26, 2026</time></p>
-        <section className="rounded-2xl border border-blue-100 bg-blue-50 p-6 sm:p-8">
+    <SeoPageShell
+      path="/average-reaction-time"
+      heading="Average Reaction Time: What Is Typical?"
+      extraGraph={[
+        {
+          "@type": "Article",
+          "@id": `${pageUrl}#article`,
+          headline: "Average Reaction Time: What Is Typical?",
+          description: pageMeta.description,
+          datePublished: "2026-10-26",
+          dateModified: "2026-10-26",
+          image: SITE_OG_IMAGE_URL,
+          mainEntityOfPage: pageUrl,
+          url: pageUrl,
+          inLanguage: "en",
+          citation: [study],
+          author: { "@id": `${BASE_URL}/#organization` },
+          publisher: { "@id": `${BASE_URL}/#organization` },
+        },
+      ]}
+    >
+      <article className="leading-relaxed text-slate-700 dark:text-slate-300">
+        <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">By Reaction Time Test Online · Updated <time dateTime="2026-10-26">October 26, 2026</time></p>
+        <section className="rounded-2xl border border-blue-200/80 dark:border-amber-400/25 bg-blue-50/80 dark:bg-amber-400/10 p-6 sm:p-8">
           <h2 className={heading}>What is the average human reaction time?</h2>
           <p>One calibrated visual study of 1,469 adults aged 18–65 reported a mean of <strong>231 ms</strong>, or <strong>213 ms after correcting for hardware delay</strong>. These are study averages, not a worldwide norm or this website’s user average. <a className={link} href={study}>Source: Woods et al. (2015)</a>.</p>
           <p className="mt-4">For an online result, ask which task, device, input, and scoring method produced it. A best click, a five-round average, and a response that requires deciding whether to act answer different questions.</p>
-          <Link href="/" className="mt-5 inline-flex rounded-xl bg-gray-900 px-5 py-3 font-semibold text-white hover:bg-gray-700">Measure your five-round average</Link>
+          <Link href="/" className="mt-5 inline-flex rounded-xl bg-amber-400 px-5 py-3 font-bold text-slate-950 hover:bg-amber-300 transition-colors">Measure your five-round average</Link>
         </section>
 
         <section className={section}>
           <h2 className={heading}>Research data: compare the conditions with the number</h2>
           <p className="mb-5">The same paper reports two experiments. Keeping the samples and calibration visible makes the numbers more useful than a single unlabeled “normal” score.</p>
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
             <table className="w-full text-left text-sm">
-              <caption className="p-4 text-left font-medium text-gray-800">Visual simple reaction time in Woods et al. (2015), Table 1 and abstract</caption>
-              <thead className="bg-gray-100"><tr>{["Experiment", "Sample", "Reported mean", "Context"].map((label) => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>
-              <tbody className="divide-y divide-gray-200">
-                <tr><th scope="row" className="p-3 font-medium">Experiment 1</th><td className="p-3">1,469 adults; 18–65 years</td><td className="p-3">231 ms measured; 213 ms hardware-corrected</td><td className="p-3">Visual target, mouse response, 120 test trials</td></tr>
-                <tr><th scope="row" className="p-3 font-medium">Experiment 2</th><td className="p-3">189 adults; 18–82 years</td><td className="p-3">238 ms measured</td><td className="p-3">Separate laboratory, 100 test trials</td></tr>
+              <caption className="p-4 text-left font-medium text-slate-800 dark:text-slate-200">Visual simple reaction time in Woods et al. (2015), Table 1 and abstract</caption>
+              <thead className="bg-slate-100 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100"><tr>{["Experiment", "Sample", "Reported mean", "Context"].map((label) => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tr><th scope="row" className="p-3 font-medium text-slate-900 dark:text-white">Experiment 1</th><td className="p-3">1,469 adults; 18–65 years</td><td className="p-3">231 ms measured; 213 ms hardware-corrected</td><td className="p-3">Visual target, mouse response, 120 test trials</td></tr>
+                <tr><th scope="row" className="p-3 font-medium text-slate-900 dark:text-white">Experiment 2</th><td className="p-3">189 adults; 18–82 years</td><td className="p-3">238 ms measured</td><td className="p-3">Separate laboratory, 100 test trials</td></tr>
               </tbody>
             </table>
           </div>

@@ -47,7 +47,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }
 
   for (const page of SEO_PAGES) {
-    urls.push({ url: canonicalUrl("en", page.path), lastModified: SEO_LAST_MODIFIED });
+    urls.push({
+      url: canonicalUrl("en", page.path),
+      lastModified: SEO_LAST_MODIFIED,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    });
   }
 
   return urls;

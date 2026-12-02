@@ -84,8 +84,8 @@ export default function BlogPageContent({ lang }: BlogPageContentProps) {
         <AdBanner slot="top" className="mb-8" />
 
         <div className="mb-10">
-          <h1 className="text-3xl font-black text-gray-900 mb-3">{tr.blogTitle}</h1>
-          <p className="text-gray-500">{tr.blogDescription}</p>
+          <h1 className="text-3xl font-black text-slate-900 dark:text-white mb-3">{tr.blogTitle}</h1>
+          <p className="text-slate-600 dark:text-slate-400">{tr.blogDescription}</p>
         </div>
 
         <div className="grid gap-6">
@@ -95,21 +95,21 @@ export default function BlogPageContent({ lang }: BlogPageContentProps) {
               <article key={post.slug}>
                 <Link
                   href={href}
-                  className="block bg-white rounded-2xl shadow-sm p-6 hover:shadow-md transition-shadow group"
+                  className="block bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-6 hover:shadow-md hover:border-amber-400/70 dark:hover:border-amber-400/50 transition-all group"
                 >
-                  <div className="flex items-center gap-3 text-xs text-gray-400 mb-3">
+                  <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mb-3">
                     <time dateTime={post.date}>{post.date}</time>
                     <span>·</span>
                     <span>{post.readTime}</span>
                   </div>
-                  <h2 className="text-lg font-bold text-gray-900 mb-2 leading-snug group-hover:text-gray-600 transition-colors">
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2 leading-snug group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
                     {post.title}
                   </h2>
-                  <p className="text-gray-500 text-sm leading-relaxed">
+                  <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
                     {post.excerpt}
                   </p>
                   <div className="mt-4">
-                    <span className="inline-flex items-center gap-1 text-sm font-medium text-gray-900 group-hover:gap-2 transition-all">
+                    <span className="inline-flex items-center gap-1 text-sm font-semibold text-slate-900 dark:text-amber-400 group-hover:gap-2 transition-all">
                       {copy.readMore} →
                     </span>
                   </div>

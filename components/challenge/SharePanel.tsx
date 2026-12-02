@@ -27,10 +27,10 @@ export default function SharePanel({
   const fields = { mode: payload.mode, rulesVersion: 1 as const };
   return (
     <section
-      className="rounded-xl border border-gray-200 bg-white p-4 space-y-3"
+      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 p-4 space-y-3"
       aria-label={c.share}
     >
-      <p className="text-sm break-words">{shareText(payload, lang)}</p>
+      <p className="text-sm text-slate-700 dark:text-slate-200 break-words">{shareText(payload, lang)}</p>
       <div className="flex flex-wrap gap-2">
         <button
           className="challenge-primary"
@@ -69,20 +69,20 @@ export default function SharePanel({
           </button>
         )}
       </div>
-      <label className="block text-xs text-gray-500">
+      <label className="block text-xs text-slate-500 dark:text-slate-400">
         {c.link}
         <textarea
           readOnly
           value={url}
           onFocus={(e) => e.currentTarget.select()}
-          className="mt-1 w-full rounded-lg border border-gray-300 p-2 text-sm break-all"
+          className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 p-2 text-sm break-all"
           rows={3}
         />
       </label>
-      <p role="status" className="text-sm">
+      <p role="status" className="text-sm text-amber-800 dark:text-amber-400">
         {status}
       </p>
-      <p className="text-xs text-gray-500">{c.shareHint}</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">{c.shareHint}</p>
     </section>
   );
 }
