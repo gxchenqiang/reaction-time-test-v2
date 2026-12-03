@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getPostBySlug } from "@/lib/blogPosts";
 import { Lang, getLangPath } from "@/lib/i18n";
+import { TOOL_SLUGS, modeBundle } from "@/lib/modes/registry";
 import SeoPageLinks from "./SeoPageLinks";
 
 const LABELS: Record<Lang, { title: string; test: string }> = {
@@ -22,6 +23,7 @@ const GUIDE_SLUGS = [
 
 export default function GuideLinks({ lang, currentSlug }: { lang: Lang; currentSlug?: string }) {
   const copy = LABELS[lang];
+  const bundle = modeBundle(lang);
   const posts = GUIDE_SLUGS.filter((slug) => slug !== currentSlug)
     .map((slug) => getPostBySlug(slug, lang))
     .filter((post) => post !== undefined)
@@ -40,6 +42,17 @@ export default function GuideLinks({ lang, currentSlug }: { lang: Lang; currentS
           </li>
         ))}
       </ul>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {TOOL_SLUGS.map((slug) => (
+          <Link
+            key={slug}
+            href={getLangPath(lang, slug)}
+            className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-emerald-400/70 transition-colors"
+          >
+            {bundle.tools[slug].navLabel}
+          </Link>
+        ))}
+      </div>
       {currentSlug && (
         <Link href={getLangPath(lang)} className="mt-6 inline-flex rounded-xl bg-amber-400 px-5 py-3 font-bold text-slate-950 hover:bg-amber-300 transition-colors">
           {copy.test}

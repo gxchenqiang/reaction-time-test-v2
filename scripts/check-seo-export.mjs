@@ -88,6 +88,18 @@ for (const pathname of englishOnlyPaths) {
   }
 }
 
+const localizedToolPaths = [
+  "/f1-reaction-time-test",
+  "/audio-reaction-time-test",
+  "/choice-reaction-time-test",
+];
+for (const pathname of localizedToolPaths) {
+  if (!sitemapUrls.has(new URL(pathname, origin).href)) fail(`Missing localized tool page: ${pathname}`);
+  for (const lang of Object.keys(expectedLang)) {
+    if (!sitemapUrls.has(new URL(`/${lang}${pathname}`, origin).href)) fail(`Missing localized tool page: /${lang}${pathname}`);
+  }
+}
+
 const redirectsPath = path.join(outDir, "_redirects");
 const redirects = fs.existsSync(redirectsPath)
   ? fs.readFileSync(redirectsPath, "utf8").split(/\r?\n/)
@@ -205,6 +217,18 @@ for (const entry of entries) {
   }
   if (["/reflex-test", "/reaction-time-game"].includes(url.pathname) && !page.html.includes('data-testid="practice-surface"')) {
     fail(`${entry.loc}: interactive tool is missing from initial HTML`);
+  }
+  const strippedToolPath = url.pathname.replace(/^\/(zh|ko|ja|de|fr|vi)(?=\/)/, "");
+  if (localizedToolPaths.includes(strippedToolPath)) {
+    if (!page.html.includes('data-testid="tool-surface"')) {
+      fail(`${entry.loc}: localized interactive tool is missing from initial HTML`);
+    }
+    const hasCitation = page.anchors.some((anchor) =>
+      /(fia\.com|pubmed\.ncbi\.nlm\.nih\.gov|doi\.org|developer\.mozilla\.org)/.test(anchor.href || ""),
+    );
+    if (!hasCitation) {
+      fail(`${entry.loc}: localized tool page is missing primary source citation`);
+    }
   }
   for (const [, rawAttrs, rawJson] of page.html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (attributes(rawAttrs).type !== "application/ld+json") continue;

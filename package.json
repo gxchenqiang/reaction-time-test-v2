@@ -12,7 +12,8 @@
     "start": "next start",
     "lint": "next lint",
     "cf:preview": "wrangler pages dev out",
-    "test:challenge": "node scripts/test-challenge.mjs"
+    "test:challenge": "node scripts/test-challenge.mjs",
+    "test:modes": "node scripts/test-modes.mjs"
   },
   "dependencies": {
     "next": "15.3.9",

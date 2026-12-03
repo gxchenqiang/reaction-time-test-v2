@@ -13,6 +13,18 @@ import {
   TestRound,
 } from "@/lib/stats";
 import { Lang } from "@/lib/i18n";
+import { InputKind } from "@/lib/challenge/rules";
+import { ModeUiStrings } from "@/lib/modes/types";
+import { loadAutoNext, saveAutoNext } from "@/lib/modes/storage";
+import {
+  playEarlyCue,
+  playHitCue,
+  playPbChord,
+  playTestBeep,
+  triggerHaptic,
+  warmAudio,
+} from "@/lib/modes/audio";
+import { estimateRefreshRate, RefreshRateEstimate } from "@/lib/modes/refreshRate";
 import ResultsPanel from "./ResultsPanel";
 import HistoryChart from "./HistoryChart";
 
@@ -28,27 +40,38 @@ type TestPhase =
 interface ReactionTestProps {
   t: Translations;
   lang: Lang;
+  modeUi: ModeUiStrings;
 }
 
 const SOUND_STORAGE_KEY = "rtt_sound";
 
-export default function ReactionTest({ t, lang }: ReactionTestProps) {
+function deriveInputKind(kinds: Exclude<InputKind, "mixed">[]): InputKind {
+  if (kinds.length === 0) return "mixed";
+  const first = kinds[0];
+  return kinds.every((k) => k === first) ? first : "mixed";
+}
+
+export default function ReactionTest({ t, lang, modeUi }: ReactionTestProps) {
   const [phase, setPhase] = useState<TestPhase>("idle");
   const [rounds, setRounds] = useState<TestRound[]>([]);
+  const [inputKinds, setInputKinds] = useState<Exclude<InputKind, "mixed">[]>([]);
+  const [earlyCount, setEarlyCount] = useState(0);
   const [lastTime, setLastTime] = useState<number | null>(null);
   const [history, setHistory] = useState<TestSession[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [previousBestAvg, setPreviousBestAvg] = useState<number | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [autoNext, setAutoNext] = useState(false);
+  const [refreshInfo, setRefreshInfo] = useState<RefreshRateEstimate | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
   const startTimeRef = useRef<number | null>(null);
   const testAreaRef = useRef<HTMLDivElement>(null);
   const nextRoundRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
   const heldRef = useRef<Set<string>>(new Set());
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const soundEnabledRef = useRef(false);
 
   useEffect(() => {
@@ -59,40 +82,13 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
     const h = loadHistory();
     setHistory(h);
     if (h.length > 0) setShowHistory(true);
+    setAutoNext(loadAutoNext());
     try {
       setSoundEnabled(localStorage.getItem(SOUND_STORAGE_KEY) === "1");
     } catch {
       /* Storage is optional. */
     }
-  }, []);
-
-  const playTone = useCallback((freq: number, durationMs: number) => {
-    if (!soundEnabledRef.current) return;
-    try {
-      const Ctx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-      if (!Ctx) return;
-      if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
-      const ctx = audioCtxRef.current;
-      if (ctx.state === "suspended") void ctx.resume();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      gain.gain.setValueAtTime(0.06, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(
-        0.001,
-        ctx.currentTime + durationMs / 1000
-      );
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + durationMs / 1000);
-    } catch {
-      /* Audio playback must never interrupt timing. */
-    }
+    return estimateRefreshRate(setRefreshInfo);
   }, []);
 
   const toggleSound = () => {
@@ -104,13 +100,26 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
     } catch {
       /* Storage is optional. */
     }
-    if (next) playTone(660, 45);
+    if (next) {
+      warmAudio();
+      playTestBeep();
+    }
+  };
+
+  const toggleAutoNext = () => {
+    const next = !autoNext;
+    setAutoNext(next);
+    saveAutoNext(next);
   };
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
+    }
+    if (autoNextTimerRef.current) {
+      clearTimeout(autoNextTimerRef.current);
+      autoNextTimerRef.current = null;
     }
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -120,6 +129,7 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
 
   const startWaiting = useCallback(() => {
     startTimeRef.current = null;
+    if (soundEnabledRef.current) warmAudio();
     setPhase("waiting");
     clearTimer();
     const delay = 1000 + Math.random() * 4000; // 1–5s random delay
@@ -127,13 +137,13 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
       rafRef.current = requestAnimationFrame(() => {
         rafRef.current = null;
         flushSync(() => setPhase("go"));
-        playTone(880, 60);
+        if (soundEnabledRef.current) playTestBeep();
       });
     }, delay);
-  }, [clearTimer, playTone]);
+  }, [clearTimer]);
 
   const handleTrigger = useCallback(
-    (inputKey?: string) => {
+    (inputKey?: string, kind: Exclude<InputKind, "mixed"> = "mouse") => {
       if (inputKey) {
         if (heldRef.current.has(inputKey)) return;
         heldRef.current.add(inputKey);
@@ -146,27 +156,31 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
 
       if (phase === "waiting") {
         clearTimer();
-        playTone(220, 90);
+        setEarlyCount((c) => c + 1);
+        if (soundEnabledRef.current) playEarlyCue();
+        triggerHaptic([35, 30, 35]);
         setPhase("tooSoon");
         return;
       }
 
       if (phase === "go" && startTimeRef.current !== null) {
         const elapsed = Math.round(performance.now() - startTimeRef.current);
-        playTone(520, 40);
         setLastTime(elapsed);
         const newRounds = [...rounds, { time: elapsed, timestamp: Date.now() }];
+        const nextKinds = [...inputKinds, kind];
         setRounds(newRounds);
+        setInputKinds(nextKinds);
+        triggerHaptic(12);
 
         if (newRounds.length >= TOTAL_ROUNDS) {
           const avg = Math.round(
-            newRounds.reduce((s, r) => s + r.time, 0) / newRounds.length
+            newRounds.reduce((s, r) => s + r.time, 0) / newRounds.length,
           );
           const best = Math.min(...newRounds.map((r) => r.time));
           const prior = loadHistory();
-          setPreviousBestAvg(
-            prior.length > 0 ? Math.min(...prior.map((s) => s.average)) : null
-          );
+          const prevBest =
+            prior.length > 0 ? Math.min(...prior.map((s) => s.average)) : null;
+          setPreviousBestAvg(prevBest);
           const session: TestSession = {
             rounds: newRounds,
             average: avg,
@@ -176,8 +190,13 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
           saveSession(session);
           setHistory(loadHistory());
           setShowHistory(true);
+          if (soundEnabledRef.current) {
+            if (prevBest !== null && avg < prevBest) playPbChord();
+            else playHitCue();
+          }
           setPhase("done");
         } else {
+          if (soundEnabledRef.current) playHitCue();
           setPhase("result");
         }
         return;
@@ -188,14 +207,32 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
         return;
       }
     },
-    [phase, rounds, startWaiting, clearTimer, playTone]
+    [phase, rounds, inputKinds, startWaiting, clearTimer],
   );
+
+  // Auto-Next timer when viewing single-round result
+  useEffect(() => {
+    if (phase === "result" && autoNext && rounds.length < TOTAL_ROUNDS) {
+      autoNextTimerRef.current = setTimeout(() => {
+        autoNextTimerRef.current = null;
+        startWaiting();
+      }, 900);
+      return () => {
+        if (autoNextTimerRef.current) {
+          clearTimeout(autoNextTimerRef.current);
+          autoNextTimerRef.current = null;
+        }
+      };
+    }
+  }, [phase, autoNext, rounds.length, startWaiting]);
 
   const resetTest = useCallback(() => {
     clearTimer();
     restoreFocusRef.current = true;
     setPhase("idle");
     setRounds([]);
+    setInputKinds([]);
+    setEarlyCount(0);
     setLastTime(null);
     setPreviousBestAvg(null);
   }, [clearTimer]);
@@ -236,7 +273,7 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
       if (
         activeEl &&
         (["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A", "SUMMARY", "DETAILS"].includes(
-          activeEl.tagName
+          activeEl.tagName,
         ) ||
           activeEl.isContentEditable)
       ) {
@@ -244,7 +281,7 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
       }
       if (["idle", "waiting", "go", "tooSoon", "interrupted"].includes(phase)) {
         event.preventDefault();
-        handleTrigger("key:Space");
+        handleTrigger("key:Space", "keyboard");
       }
     };
 
@@ -292,7 +329,7 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
     idle: "bg-slate-900 text-white border border-slate-800 shadow-2xl",
     waiting: "bg-rose-600 text-white border border-rose-500 shadow-2xl",
     go: "bg-emerald-500 text-slate-950 border border-emerald-400 shadow-2xl",
-    tooSoon: "bg-orange-500 text-white border border-orange-400 shadow-2xl",
+    tooSoon: "bg-amber-400 text-slate-950 border border-amber-300 shadow-2xl",
     interrupted: "bg-slate-800 text-white border border-slate-700 shadow-2xl",
     result: "bg-slate-100 text-slate-900",
     done: "bg-slate-100 text-slate-900",
@@ -339,8 +376,8 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
         {liveAnnouncement}
       </div>
 
-      {/* Top status bar: Round progress + Sound toggle */}
-      <div className="flex items-center justify-between mb-3 min-h-[28px]">
+      {/* Top status bar: Round progress + Refresh rate + Auto-Next + Sound toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3 min-h-[28px]">
         <div className="flex items-center gap-2">
           {phase !== "idle" && phase !== "done" ? (
             <>
@@ -350,9 +387,9 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
                     key={i}
                     className={`w-2.5 h-2.5 rounded-full ${
                       i < rounds.length
-                        ? "bg-amber-400"
+                        ? "bg-emerald-500"
                         : i === rounds.length
-                          ? "bg-slate-900 dark:bg-white ring-2 ring-amber-400/50"
+                          ? "bg-slate-900 dark:bg-white ring-2 ring-emerald-500/40"
                           : "bg-slate-300 dark:bg-slate-700"
                     }`}
                   />
@@ -369,28 +406,51 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={toggleSound}
-          aria-pressed={soundEnabled}
-          aria-label={soundEnabled ? "Mute sound cues" : "Enable sound cues"}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
-        >
-          {soundEnabled ? (
-            <svg aria-hidden="true" className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          ) : (
-            <svg aria-hidden="true" className="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-              <line x1="23" y1="9" x2="17" y2="15" />
-              <line x1="17" y1="9" x2="23" y2="15" />
-            </svg>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {refreshInfo && (
+            <span className="hidden sm:inline-block rounded-md bg-slate-100 dark:bg-slate-800/80 px-2 py-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+              {modeUi.estRefreshRate
+                .replace("{hz}", String(refreshInfo.hz))
+                .replace("{frameMs}", String(refreshInfo.frameMs))}
+            </span>
           )}
-          <span>{soundEnabled ? "Sound On" : "Sound Off"}</span>
-        </button>
+
+          <button
+            type="button"
+            onClick={toggleAutoNext}
+            aria-pressed={autoNext}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+              autoNext
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+            }`}
+          >
+            <span>{autoNext ? modeUi.autoNextOn : modeUi.autoNext}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? modeUi.soundOff : modeUi.soundOn}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+          >
+            {soundEnabled ? (
+              <svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" className="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            )}
+            <span>{soundEnabled ? modeUi.soundOn : modeUi.soundOff}</span>
+          </button>
+        </div>
       </div>
 
       {/* Main test area — NO CSS transition duration so signal changes in 1 frame */}
@@ -401,13 +461,19 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
             if (!event.isPrimary || event.button !== 0) return;
             event.preventDefault();
             testAreaRef.current?.focus({ preventScroll: true });
-            handleTrigger(`pointer:${event.pointerId}`);
+            const kind =
+              event.pointerType === "touch"
+                ? "touch"
+                : event.pointerType === "pen"
+                  ? "pen"
+                  : "mouse";
+            handleTrigger(`pointer:${event.pointerId}`, kind);
           }}
           onKeyDown={(event) => {
             if (event.key === " " || event.key === "Enter") {
               event.preventDefault();
               if (!event.repeat) {
-                handleTrigger(`key:${event.code || event.key}`);
+                handleTrigger(`key:${event.code || event.key}`, "keyboard");
               }
             }
           }}
@@ -426,10 +492,10 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
             <>
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.16),transparent_65%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.16),transparent_65%)]"
               />
               <div className="relative text-center px-6 py-8">
-                <div className="mx-auto mb-5 w-14 h-14 rounded-2xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-400">
+                <div className="mx-auto mb-5 w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
                   <svg aria-hidden="true" className="w-7 h-7" viewBox="0 0 24 24" fill="none">
                     <path
                       d="M13.5 2.5L4.5 13.5H11.5L10.5 21.5L19.5 10.5H12.5L13.5 2.5Z"
@@ -519,29 +585,47 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
           </p>
           <div className="text-6xl sm:text-7xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums mb-1">
             {lastTime}
-            <span className="text-2xl font-medium text-amber-500 dark:text-amber-400 ml-1.5">
+            <span className="text-2xl font-medium text-emerald-500 ml-1.5">
               {t.ms}
             </span>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t.yourTime}</p>
-          {rounds.length < TOTAL_ROUNDS && (
-            <button
-              ref={nextRoundRef}
-              type="button"
-              onClick={() => handleTrigger()}
-              onKeyDown={(event) => {
-                if (event.key === " " || event.key === "Enter") {
-                  event.preventDefault();
-                  if (!event.repeat) handleTrigger(`key:${event.code || event.key}`);
-                }
-              }}
-              onKeyUp={(event) => {
-                if (event.key === " " || event.key === "Enter") event.preventDefault();
-              }}
-              className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-8 py-3.5 rounded-xl font-bold transition-colors shadow-sm"
-            >
-              {t.nextRound} ({rounds.length + 1}/{TOTAL_ROUNDS})
-            </button>
+          {autoNext ? (
+            <div className="space-y-3">
+              <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {modeUi.autoNextCountdown}
+              </p>
+              <button
+                ref={nextRoundRef}
+                type="button"
+                onClick={() => handleTrigger(undefined, "mouse")}
+                className="bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-700 dark:hover:bg-emerald-400 transition-colors shadow-sm"
+              >
+                {t.nextRound} ({rounds.length + 1}/{TOTAL_ROUNDS})
+              </button>
+            </div>
+          ) : (
+            rounds.length < TOTAL_ROUNDS && (
+              <button
+                ref={nextRoundRef}
+                type="button"
+                onClick={() => handleTrigger(undefined, "mouse")}
+                onKeyDown={(event) => {
+                  if (event.key === " " || event.key === "Enter") {
+                    event.preventDefault();
+                    if (!event.repeat) {
+                      handleTrigger(`key:${event.code || event.key}`, "keyboard");
+                    }
+                  }
+                }}
+                onKeyUp={(event) => {
+                  if (event.key === " " || event.key === "Enter") event.preventDefault();
+                }}
+                className="bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 px-8 py-3.5 rounded-xl font-bold hover:bg-slate-700 dark:hover:bg-emerald-400 transition-colors shadow-sm"
+              >
+                {t.nextRound} ({rounds.length + 1}/{TOTAL_ROUNDS})
+              </button>
+            )
           )}
         </div>
       )}
@@ -551,9 +635,12 @@ export default function ReactionTest({ t, lang }: ReactionTestProps) {
         <ResultsPanel
           t={t}
           lang={lang}
+          modeUi={modeUi}
           rounds={rounds}
           avg={avg}
           best={best}
+          inputKind={deriveInputKind(inputKinds)}
+          hadEarly={earlyCount > 0}
           previousBestAvg={previousBestAvg}
           categoryLabel={getCategoryLabel()}
           categoryDesc={getCategoryDesc()}

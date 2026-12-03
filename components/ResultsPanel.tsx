@@ -1,18 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { challengeStrings } from "@/lib/challenge/strings";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TestRound } from "@/lib/stats";
 import { Translations } from "@/lib/translations";
 import { Lang, getLangPath } from "@/lib/i18n";
+import { InputKind } from "@/lib/challenge/rules";
+import { loadProfile, saveProfile } from "@/lib/challenge/storage";
+import { copyLink, nativeShare } from "@/lib/challenge/sharing";
+import { ModeUiStrings } from "@/lib/modes/types";
+import {
+  buildHomeChallengeInvite,
+  formatEmojiShare,
+  formatPhysicalComparison,
+  getSmartNextStep,
+} from "@/lib/modes/metrics";
 
 interface ResultsPanelProps {
   t: Translations;
   lang: Lang;
+  modeUi: ModeUiStrings;
   rounds: TestRound[];
   avg: number;
   best: number;
+  inputKind: InputKind;
+  hadEarly?: boolean;
   previousBestAvg?: number | null;
   categoryLabel: string;
   categoryDesc: string;
@@ -28,6 +40,8 @@ function drawResultsCard(
     best,
     median,
     categoryLabel,
+    physicsLine,
+    medianLabel,
     rounds,
     t,
   }: {
@@ -35,9 +49,11 @@ function drawResultsCard(
     best: number;
     median: number;
     categoryLabel: string;
+    physicsLine: string;
+    medianLabel: string;
     rounds: TestRound[];
     t: Translations;
-  }
+  },
 ) {
   const W = 640;
   const H = 480;
@@ -48,7 +64,8 @@ function drawResultsCard(
 
   const ctx = canvas.getContext("2d")!;
   const msLabel = t.ms;
-  const fontStack = 'Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif';
+  const fontStack =
+    'Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif';
   ctx.scale(2, 2);
 
   // Dark slate card background
@@ -57,29 +74,26 @@ function drawResultsCard(
 
   // Subtle top radial glow
   const glow = ctx.createRadialGradient(W / 2, 0, 20, W / 2, 0, 340);
-  glow.addColorStop(0, "rgba(251, 191, 36, 0.20)");
+  glow.addColorStop(0, "rgba(16, 185, 129, 0.22)");
   glow.addColorStop(1, "rgba(15, 23, 42, 0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, 240);
 
-  // Top amber accent bar
+  // Top emerald accent bar
   const accentGrad = ctx.createLinearGradient(0, 0, W, 0);
-  accentGrad.addColorStop(0, "#fde047");
-  accentGrad.addColorStop(1, "#f59e0b");
+  accentGrad.addColorStop(0, "#10b981");
+  accentGrad.addColorStop(1, "#34d399");
   ctx.fillStyle = accentGrad;
   ctx.fillRect(0, 0, W, 5);
 
-  // Option A dark brand header badge + yellow bolt
-  ctx.fillStyle = "#1e293b";
+  // Brand header badge
+  ctx.fillStyle = "#10b981";
   ctx.beginPath();
   ctx.roundRect(28, 24, 24, 24, 6);
   ctx.fill();
-  ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
 
-  // Yellow bolt inside badge
-  ctx.fillStyle = "#fbbf24";
+  // Bolt inside badge
+  ctx.fillStyle = "#ffffff";
   ctx.beginPath();
   ctx.moveTo(41, 28);
   ctx.lineTo(34, 37);
@@ -101,44 +115,48 @@ function drawResultsCard(
   ctx.fillText(t.yourTime.toUpperCase(), W - 28, 40);
 
   // Hero time number
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `900 76px ${fontStack}`;
+  ctx.font = `900 72px ${fontStack}`;
   const avgStr = String(avg);
   const avgWidth = ctx.measureText(avgStr).width;
-  ctx.font = `600 26px ${fontStack}`;
+  ctx.font = `600 24px ${fontStack}`;
   const msWidth = ctx.measureText(msLabel).width;
   const totalW = avgWidth + 8 + msWidth;
   const startX = (W - totalW) / 2;
 
   ctx.textAlign = "left";
-  ctx.font = `900 76px ${fontStack}`;
+  ctx.font = `900 72px ${fontStack}`;
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(avgStr, startX, 134);
+  ctx.fillText(avgStr, startX, 128);
 
-  ctx.font = `600 26px ${fontStack}`;
-  ctx.fillStyle = "#fbbf24";
-  ctx.fillText(msLabel, startX + avgWidth + 8, 134);
+  ctx.font = `600 24px ${fontStack}`;
+  ctx.fillStyle = "#34d399";
+  ctx.fillText(msLabel, startX + avgWidth + 8, 128);
 
   // Category pill
   ctx.font = `700 14px ${fontStack}`;
   const pillTextW = ctx.measureText(categoryLabel).width;
   const pillW = Math.min(W - 64, pillTextW + 32);
   const pillX = (W - pillW) / 2;
-  ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+  ctx.fillStyle = "rgba(16, 185, 129, 0.16)";
   ctx.beginPath();
-  ctx.roundRect(pillX, 154, pillW, 30, 15);
+  ctx.roundRect(pillX, 146, pillW, 28, 14);
   ctx.fill();
-  ctx.strokeStyle = "rgba(251, 191, 36, 0.42)";
+  ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  ctx.fillStyle = "#fde047";
+  ctx.fillStyle = "#34d399";
   ctx.textAlign = "center";
-  ctx.fillText(categoryLabel, W / 2, 174, pillW - 16);
+  ctx.fillText(categoryLabel, W / 2, 165, pillW - 16);
+
+  // Honest physical comparison line
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = `500 12px ${fontStack}`;
+  ctx.fillText(physicsLine, W / 2, 194, W - 56);
 
   // 3-stat strip (Best / Average / Median)
-  const statsY = 208;
-  const statsH = 74;
+  const statsY = 212;
+  const statsH = 72;
   ctx.fillStyle = "rgba(30, 41, 59, 0.65)";
   ctx.beginPath();
   ctx.roundRect(28, statsY, W - 56, statsH, 14);
@@ -150,7 +168,7 @@ function drawResultsCard(
   const statItems = [
     { label: t.best, value: `${best} ${msLabel}` },
     { label: t.average, value: `${avg} ${msLabel}` },
-    { label: "MEDIAN", value: `${median} ${msLabel}` },
+    { label: medianLabel, value: `${median} ${msLabel}` },
   ];
 
   statItems.forEach((item, idx) => {
@@ -165,11 +183,11 @@ function drawResultsCard(
     ctx.fillStyle = "#94a3b8";
     ctx.font = `700 10px ${fontStack}`;
     ctx.textAlign = "center";
-    ctx.fillText(item.label.toUpperCase(), cx, statsY + 26);
+    ctx.fillText(item.label.toUpperCase(), cx, statsY + 25, colW - 12);
 
     ctx.fillStyle = "#f8fafc";
-    ctx.font = `800 20px ${fontStack}`;
-    ctx.fillText(item.value, cx, statsY + 54);
+    ctx.font = `800 19px ${fontStack}`;
+    ctx.fillText(item.value, cx, statsY + 52, colW - 12);
   });
 
   // Round breakdown with visual bars
@@ -188,30 +206,29 @@ function drawResultsCard(
     const ry = roundsY + 12;
     const isBest = r.time === best;
 
-    ctx.fillStyle = isBest ? "rgba(251, 191, 36, 0.14)" : "rgba(30, 41, 59, 0.55)";
+    ctx.fillStyle = isBest ? "rgba(16, 185, 129, 0.14)" : "rgba(30, 41, 59, 0.55)";
     ctx.beginPath();
-    ctx.roundRect(rx, ry, slotW, 92, 10);
+    ctx.roundRect(rx, ry, slotW, 90, 10);
     ctx.fill();
-    ctx.strokeStyle = isBest ? "rgba(251, 191, 36, 0.58)" : "rgba(51, 65, 85, 0.7)";
+    ctx.strokeStyle = isBest ? "rgba(52, 211, 153, 0.55)" : "rgba(51, 65, 85, 0.7)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Mini proportional bar
-    const barMaxH = 26;
+    const barMaxH = 24;
     const barH = Math.max(8, Math.round((r.time / maxRound) * barMaxH));
-    ctx.fillStyle = isBest ? "#fbbf24" : "#475569";
+    ctx.fillStyle = isBest ? "#10b981" : "#475569";
     ctx.beginPath();
     ctx.roundRect(rx + slotW / 2 - 12, ry + 12 + (barMaxH - barH), 24, barH, 4);
     ctx.fill();
 
-    ctx.fillStyle = isBest ? "#fde047" : "#f8fafc";
+    ctx.fillStyle = isBest ? "#34d399" : "#f8fafc";
     ctx.font = `800 15px ${fontStack}`;
     ctx.textAlign = "center";
-    ctx.fillText(`${r.time}`, rx + slotW / 2, ry + 62);
+    ctx.fillText(`${r.time}`, rx + slotW / 2, ry + 60);
 
     ctx.fillStyle = "#94a3b8";
     ctx.font = `500 10px ${fontStack}`;
-    ctx.fillText(`#${i + 1} · ${msLabel}`, rx + slotW / 2, ry + 78);
+    ctx.fillText(`#${i + 1} · ${msLabel}`, rx + slotW / 2, ry + 76);
   });
 
   // Note & watermark
@@ -228,17 +245,27 @@ function drawResultsCard(
 export default function ResultsPanel({
   lang,
   t,
+  modeUi,
   rounds,
   avg,
   best,
+  inputKind,
+  hadEarly = false,
   previousBestAvg = null,
   categoryLabel,
   categoryDesc,
   onPlayAgain,
 }: ResultsPanelProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const [nickname, setNickname] = useState("");
+  const [nameError, setNameError] = useState(false);
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [shareStatus, setShareStatus] = useState("");
+  const [challengeStatus, setChallengeStatus] = useState("");
+
   useEffect(() => {
     cardRef.current?.focus({ preventScroll: true });
+    setNickname(loadProfile());
   }, []);
 
   const sortedTimes = [...rounds].map((r) => r.time).sort((a, b) => a - b);
@@ -251,26 +278,54 @@ export default function ResultsPanel({
     previousBestAvg !== null &&
     previousBestAvg !== undefined &&
     avg < previousBestAvg;
+  const pbGap =
+    previousBestAvg !== null &&
+    previousBestAvg !== undefined &&
+    avg >= previousBestAvg
+      ? avg - previousBestAvg
+      : null;
 
-  const handleTwitterShare = () => {
-    const tweetText = t.shareText.replace("{time}", String(avg));
-    const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-      tweetText
-    )}&url=${encodeURIComponent(SITE_URL)}`;
-    window.open(twitterUrl, "_blank", "noopener,noreferrer");
-  };
+  const physicsLine = formatPhysicalComparison(avg, lang);
+  const roundTimes = rounds.map((r) => r.time);
+  const canCreateChallenge =
+    roundTimes.length === 5 &&
+    roundTimes.every((v) => Number.isInteger(v) && v >= 0 && v < 5000);
 
-  const handleSaveImage = () => {
+  const nextStep = getSmartNextStep({
+    source: "classic",
+    avgMs: avg,
+    lang,
+    hadEarly,
+    spreadMs: spread,
+    isPersonalBest,
+  });
+  const nextCopy = modeUi.smartNextReasons[nextStep.reasonKey];
+
+  const createCanvas = () => {
     const canvas = document.createElement("canvas");
     drawResultsCard(canvas, {
       avg,
       best,
       median,
       categoryLabel,
+      physicsLine,
+      medianLabel: modeUi.median,
       rounds,
       t,
     });
+    return canvas;
+  };
 
+  const handleTwitterShare = () => {
+    const tweetText = t.shareText.replace("{time}", String(avg));
+    const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+      tweetText,
+    )}&url=${encodeURIComponent(SITE_URL)}`;
+    window.open(twitterUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const handleSaveImage = () => {
+    const canvas = createCanvas();
     const filename = `reaction-time-${avg}ms.png`;
     const isMobile = navigator.maxTouchPoints > 0;
 
@@ -307,6 +362,86 @@ export default function ResultsPanel({
     }
   };
 
+  const handleCopyImage = () => {
+    const canvas = createCanvas();
+    const filename = `reaction-time-${avg}ms.png`;
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        if (
+          typeof navigator.clipboard?.write === "function" &&
+          typeof ClipboardItem !== "undefined"
+        ) {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          setShareStatus(modeUi.imageCopied);
+          return;
+        }
+      } catch {
+        /* Fallback to PNG download below */
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.download = filename;
+      link.href = url;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setShareStatus(modeUi.imageCopyFallback);
+    }, "image/png");
+  };
+
+  const handleCopyEmoji = async () => {
+    const text = formatEmojiShare({
+      mode: "classic",
+      avgMs: avg,
+      bestMs: best,
+      times: roundTimes,
+      isPersonalBest,
+      url: SITE_URL,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      /* Ignore clipboard error */
+    }
+    setShareStatus(modeUi.emojiCopied);
+  };
+
+  const handleCreateChallengeInvite = async () => {
+    setNameError(false);
+    setChallengeStatus("");
+    try {
+      const built = buildHomeChallengeInvite(
+        roundTimes,
+        inputKind,
+        nickname,
+        window.location.origin,
+        lang,
+      );
+      if (!built) {
+        setChallengeStatus(modeUi.challengeUnavailable);
+        return;
+      }
+      saveProfile(built.payload.target.n);
+      setInviteUrl(built.url);
+      if (typeof navigator.share === "function" && navigator.maxTouchPoints > 0) {
+        const res = await nativeShare(built.url, built.payload, lang);
+        if (res === "shareResolved") {
+          setChallengeStatus(modeUi.challengeLinkCopied);
+          return;
+        }
+        if (res === "cancelled") return;
+      }
+      const copied = await copyLink(built.url);
+      setChallengeStatus(
+        copied === "copied" ? modeUi.challengeLinkCopied : modeUi.challengeOpenLink,
+      );
+    } catch {
+      setNameError(true);
+    }
+  };
+
   return (
     <div
       className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden"
@@ -319,7 +454,7 @@ export default function ResultsPanel({
       <div className="relative bg-slate-950 text-white p-6 sm:p-8 text-center overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(251,191,36,0.20),transparent_65%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.22),transparent_65%)]"
         />
         <div className="relative">
           <div className="inline-flex items-center gap-2 mb-2">
@@ -327,27 +462,35 @@ export default function ResultsPanel({
               {t.yourTime}
             </p>
             {isPersonalBest && (
-              <span className="inline-flex items-center rounded-full bg-amber-400/20 border border-amber-400/45 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                PB
+              <span className="inline-flex items-center rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                {modeUi.newPb}
               </span>
             )}
           </div>
           <div className="text-6xl sm:text-7xl font-black tracking-tight tabular-nums mb-2">
             {avg}
-            <span className="text-2xl sm:text-3xl font-medium text-amber-400 ml-1.5">
+            <span className="text-2xl sm:text-3xl font-medium text-emerald-400 ml-1.5">
               {t.ms}
             </span>
           </div>
-          <p className="inline-flex items-center rounded-full bg-amber-400/15 border border-amber-400/35 px-3.5 py-1 text-sm font-semibold text-amber-300">
+          <p className="inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3.5 py-1 text-sm font-semibold text-emerald-300">
             {categoryLabel}
           </p>
           <p className="text-sm text-slate-400 mt-2.5 max-w-md mx-auto">
             {categoryDesc}
           </p>
+          <p className="text-xs text-slate-300 mt-2.5 max-w-md mx-auto">
+            {physicsLine}
+          </p>
+          {pbGap !== null && pbGap > 0 && pbGap <= 30 && (
+            <p className="mt-2 text-xs font-semibold text-amber-300">
+              {modeUi.pbGap.replace("{delta}", String(pbGap))}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Stats grid: Best, Median, Spread */}
+      {/* Stats grid: Best, Median, Range */}
       <div className="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800 border-b border-slate-100 dark:border-slate-800">
         <div className="p-4 sm:p-5 text-center">
           <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
@@ -360,7 +503,7 @@ export default function ResultsPanel({
         </div>
         <div className="p-4 sm:p-5 text-center">
           <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
-            Median
+            {modeUi.median}
           </p>
           <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tabular-nums">
             {median}
@@ -369,7 +512,7 @@ export default function ResultsPanel({
         </div>
         <div className="p-4 sm:p-5 text-center">
           <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
-            Range
+            {modeUi.range}
           </p>
           <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tabular-nums">
             ±{Math.round(spread / 2)}
@@ -398,14 +541,14 @@ export default function ResultsPanel({
                 key={i}
                 className={`rounded-xl p-2.5 sm:p-3 text-center border ${
                   isFastest
-                    ? "bg-amber-50/90 dark:bg-amber-500/15 border-amber-400 dark:border-amber-400/50"
+                    ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700/70"
                     : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/60 dark:border-slate-800"
                 }`}
               >
                 <p
                   className={`text-[11px] font-medium ${
                     isFastest
-                      ? "text-amber-700 dark:text-amber-300"
+                      ? "text-emerald-700 dark:text-emerald-400"
                       : "text-slate-400 dark:text-slate-500"
                   }`}
                 >
@@ -414,7 +557,7 @@ export default function ResultsPanel({
                 <p
                   className={`font-bold text-sm sm:text-base tabular-nums mt-0.5 ${
                     isFastest
-                      ? "text-amber-900 dark:text-amber-200"
+                      ? "text-emerald-700 dark:text-emerald-300"
                       : "text-slate-900 dark:text-white"
                   }`}
                 >
@@ -429,61 +572,135 @@ export default function ResultsPanel({
         </div>
       </div>
 
-      {/* Clean CTA hierarchy: single primary action + secondary action row */}
-      <div className="p-6 space-y-3">
+      {/* Actions: Play Again + 1-Click Friend Challenge + Share Row + Smart Next Step */}
+      <div className="p-6 space-y-4">
         <button
           type="button"
           onClick={onPlayAgain}
-          className="w-full rounded-xl bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 py-3.5 px-5 font-bold text-base shadow-sm shadow-amber-500/20 transition-colors"
+          className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white py-3.5 px-5 font-bold text-base shadow-sm shadow-emerald-600/20 transition-colors"
         >
           {t.playAgain}
         </button>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <Link
-            href={getLangPath(lang, "/challenge")}
-            className="flex items-center justify-center gap-2 rounded-xl border border-amber-400/60 dark:border-amber-400/40 bg-amber-50/70 dark:bg-amber-400/10 text-amber-900 dark:text-amber-300 py-2.5 px-3 text-sm font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-400/20 transition-colors text-center"
+        {/* Zero-friction 1-click Home -> Friend Challenge */}
+        <div className="rounded-xl border border-emerald-300/80 dark:border-emerald-800/80 bg-emerald-50/60 dark:bg-emerald-950/25 p-4 space-y-3">
+          <div>
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
+              {modeUi.challengeWithScore}
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+              {modeUi.challengeDesc}
+            </p>
+          </div>
+          {canCreateChallenge ? (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <label className="sr-only" htmlFor="home-challenge-name">
+                {modeUi.challengeNicknameLabel}
+              </label>
+              <input
+                id="home-challenge-name"
+                type="text"
+                maxLength={20}
+                value={nickname}
+                onChange={(e) => {
+                  setNickname(e.target.value);
+                  setNameError(false);
+                }}
+                placeholder={modeUi.challengeNicknamePlaceholder}
+                className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={handleCreateChallengeInvite}
+                className="shrink-0 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2 text-sm font-bold transition-colors"
+              >
+                {modeUi.challengeCreateCopy}
+              </button>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {modeUi.challengeUnavailable}
+            </p>
+          )}
+          {nameError && (
+            <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {modeUi.challengeNicknameError}
+            </p>
+          )}
+          {challengeStatus && (
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span role="status" className="font-semibold text-emerald-700 dark:text-emerald-400">
+                {challengeStatus}
+              </span>
+              {inviteUrl && (
+                <a
+                  href={inviteUrl}
+                  className="font-semibold text-blue-700 dark:text-amber-300 underline underline-offset-4"
+                >
+                  {modeUi.challengeOpenLink}
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Share buttons: Copy Image, Save Image, Copy Emoji, Share on X */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button
+            type="button"
+            onClick={handleCopyImage}
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 py-2.5 px-3 text-xs sm:text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
-            {challengeStrings(lang).practiceCTA}
-          </Link>
+            {modeUi.copyImage}
+          </button>
 
           <button
             type="button"
             onClick={handleSaveImage}
-            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 py-2.5 px-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 py-2.5 px-3 text-xs sm:text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
-            <svg
-              aria-hidden="true"
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-4 h-4 shrink-0"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"
-              />
-            </svg>
             {t.saveImage}
           </button>
 
           <button
             type="button"
-            onClick={handleTwitterShare}
-            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 py-2.5 px-3 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            onClick={handleCopyEmoji}
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 py-2.5 px-3 text-xs sm:text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              className="w-4 h-4 fill-current shrink-0"
-            >
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.259 5.631 5.905-5.631Zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-            </svg>
+            {modeUi.copyEmoji}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTwitterShare}
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 py-2.5 px-3 text-xs sm:text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          >
             {t.shareOnTwitter}
           </button>
+        </div>
+
+        {shareStatus && (
+          <p role="status" className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            {shareStatus}
+          </p>
+        )}
+
+        {/* Smart next-step contextual recommendation */}
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              {modeUi.smartNextLabel}
+            </p>
+            <p className="text-sm text-slate-700 dark:text-slate-200 mt-0.5">
+              {nextCopy.title}
+            </p>
+          </div>
+          <Link
+            href={getLangPath(lang, nextStep.targetPath)}
+            className="shrink-0 rounded-lg bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 px-4 py-2 text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity"
+          >
+            {nextCopy.cta}
+          </Link>
         </div>
       </div>
     </div>

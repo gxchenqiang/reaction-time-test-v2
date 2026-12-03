@@ -4,12 +4,14 @@ import { Lang, SUPPORTED_LANGS, LANG_LABELS, getLangPath } from "@/lib/i18n";
 import { Translations } from "@/lib/translations";
 import { SEO_PAGES } from "@/lib/seoPages";
 import { challengeStrings } from "@/lib/challenge/strings";
+import { TOOL_SLUGS, modeBundle } from "@/lib/modes/registry";
 import BrandLogo from "./BrandLogo";
 
 interface FooterProps {
   t: Translations;
   lang: Lang;
   challenge?: boolean;
+  currentPath?: string;
 }
 
 const FOOTER_COPY: Record<
@@ -57,10 +59,12 @@ const FOOTER_COPY: Record<
   },
 };
 
-export default function Footer({ t, lang, challenge = false }: FooterProps) {
+export default function Footer({ t, lang, challenge = false, currentPath }: FooterProps) {
   const year = new Date().getFullYear();
   const copy = FOOTER_COPY[lang];
   const c = challengeStrings(lang);
+  const bundle = modeBundle(lang);
+  const langSwitchPath = currentPath ?? (challenge ? "/challenge" : "");
 
   return (
     <footer className="bg-white dark:bg-slate-900/70 border-t border-slate-200 dark:border-slate-800 mt-20">
@@ -88,6 +92,10 @@ export default function Footer({ t, lang, challenge = false }: FooterProps) {
             <ul className="space-y-2">
               {[
                 { href: getLangPath(lang, ""), label: t.navHome },
+                ...TOOL_SLUGS.map((slug) => ({
+                  href: getLangPath(lang, slug),
+                  label: bundle.tools[slug].navLabel,
+                })),
                 { href: getLangPath(lang, "/challenge"), label: c.title },
                 { href: getLangPath(lang, "/blog"), label: t.navBlog },
                 { href: getLangPath(lang, "/about"), label: t.navAbout },
@@ -118,7 +126,7 @@ export default function Footer({ t, lang, challenge = false }: FooterProps) {
                 <li key={l}>
                   <LanguageLink
                     lang={l}
-                    path={challenge ? "/challenge" : ""}
+                    path={langSwitchPath}
                     className={`text-sm transition-colors ${
                       l === lang
                         ? "text-slate-900 dark:text-white font-semibold"
